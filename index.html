@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Library System</title>
+    <style>
+        body {
+            font-family: 'Segoe UI';
+            background: linear-gradient(to right, #667eea, #764ba2);
+            margin: 0;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            color: white;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        input {
+            padding: 8px;
+            margin: 5px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            padding: 8px 12px;
+            margin: 5px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #5a67d8;
+        }
+
+        li {
+            padding: 8px;
+            margin: 5px 0;
+            background: #f1f1f1;
+            border-radius: 6px;
+        }
+
+        .available { color: green; }
+        .not-available { color: red; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <h1>📚 Library Management System</h1>
+
+    <!-- BOOKS -->
+    <div class="card">
+        <h2>Books</h2>
+
+        <input id="searchTitle" placeholder="Search books">
+        <button onclick="searchBooks()">Search</button>
+        <button onclick="loadBooks()">Load</button>
+
+        <ul id="bookList"></ul>
+
+        <h3>Add Book</h3>
+        <input id="title" placeholder="Title">
+        <input id="author" placeholder="Author">
+        <button onclick="addBook()">Add</button>
+    </div>
+
+    <!-- MEMBERS -->
+    <div class="card">
+        <h2>Members</h2>
+        <button onclick="loadMembers()">Load</button>
+
+        <ul id="memberList"></ul>
+
+        <h3>Add Member</h3>
+        <input id="memberName" placeholder="Name">
+        <input id="memberEmail" placeholder="Email">
+        <button onclick="addMember()">Add</button>
+    </div>
+
+    <!-- BORROW -->
+    <div class="card">
+        <h2>Borrow / Return</h2>
+
+        <h3>Issue Book</h3>
+        <input id="borrowBookId" placeholder="Book ID">
+        <input id="borrowMemberId" placeholder="Member ID">
+        <input id="dueDate" type="date">
+        <button onclick="issueBook()">Issue</button>
+
+        <h3>Return Book</h3>
+        <input id="returnRecordId" placeholder="Record ID">
+        <button onclick="returnBook()">Return</button>
+
+        <h3>Borrow Records</h3>
+        <button onclick="loadBorrowRecords()">Load Records</button>
+        <ul id="borrowList"></ul>
+    </div>
+
+</div>
+
+<script>
+
+    // ================= BOOKS =================
+    function loadBooks() {
+        fetch("http://localhost:8080/books")
+            .then(res => res.json())
+            .then(data => {
+                let list = document.getElementById("bookList");
+                list.innerHTML = "";
+                data.forEach(book => {
+                    let li = document.createElement("li");
+
+                    li.innerHTML = `
+                ${book.id} | ${book.title} - ${book.author}
+                <span class="${book.available ? 'available' : 'not-available'}">
+                    ${book.available ? 'Available' : 'Not Available'}
+                </span>
+                <button onclick="deleteBook(${book.id})">Delete</button>
+            `;
+                    list.appendChild(li);
+                });
+            });
+    }
+
+    function addBook() {
+        let title = document.getElementById("title").value;
+        let author = document.getElementById("author").value;
+
+        fetch("http://localhost:8080/books", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ title, author, available: true })
+        }).then(loadBooks);
+    }
+
+    function deleteBook(id) {
+        fetch(`http://localhost:8080/books/${id}`, { method: "DELETE" })
+            .then(loadBooks);
+    }
+
+    // SEARCH
+    function searchBooks() {
+        let title = document.getElementById("searchTitle").value;
+
+        fetch("http://localhost:8080/books")
+            .then(res => res.json())
+            .then(data => {
+                let list = document.getElementById("bookList");
+                list.innerHTML = "";
+
+                data.filter(b => b.title.toLowerCase().includes(title.toLowerCase()))
+                    .forEach(book => {
+                        let li = document.createElement("li");
+                        li.innerText = `${book.id} | ${book.title} - ${book.author}`;
+                        list.appendChild(li);
+                    });
+            });
+    }
+
+    // ================= MEMBERS =================
+    function loadMembers() {
+        fetch("http://localhost:8080/members")
+            .then(res => res.json())
+            .then(data => {
+                let list = document.getElementById("memberList");
+                list.innerHTML = "";
+                data.forEach(member => {
+                    let li = document.createElement("li");
+
+                    li.innerHTML = `
+                ${member.id} | ${member.name} - ${member.email}
+                <button onclick="deleteMember(${member.id})">Delete</button>
+            `;
+                    list.appendChild(li);
+                });
+            });
+    }
+
+    function addMember() {
+        let name = document.getElementById("memberName").value;
+        let email = document.getElementById("memberEmail").value;
+
+        fetch("http://localhost:8080/members", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ name, email })
+        }).then(loadMembers);
+    }
+
+    function deleteMember(id) {
+        fetch(`http://localhost:8080/members/${id}`, { method: "DELETE" })
+            .then(loadMembers);
+    }
+
+    // ================= BORROW =================
+    function issueBook() {
+        let bookId = document.getElementById("borrowBookId").value;
+        let memberId = document.getElementById("borrowMemberId").value;
+
+        fetch(`http://localhost:8080/borrow/issue?bookId=${bookId}&memberId=${memberId}`, {
+            method: "POST"
+        }).then(() => {
+            alert("Book Issued (Due in 7 days)");
+            loadBooks();
+        });
+    }
+
+    function returnBook() {
+        let recordId = document.getElementById("returnRecordId").value;
+
+        fetch(`http://localhost:8080/borrow/return?recordId=${recordId}`, {
+            method: "POST"
+        }).then(() => {
+            alert("Book Returned");
+            loadBooks();
+            loadBorrowRecords();
+        });
+    }
+
+    // ================= BORROW RECORDS =================
+    function loadBorrowRecords() {
+        fetch("http://localhost:8080/borrow")
+            .then(res => res.json())
+            .then(data => {
+                let list = document.getElementById("borrowList");
+                list.innerHTML = "";
+
+                let today = new Date();
+
+                data.forEach(r => {
+                    let li = document.createElement("li");
+
+                    let dueDate = new Date(r.dueDate);
+                    let isReturned = r.returnDate !== null;
+                    let isOverdue = dueDate < today && !isReturned;
+
+                    let status = isReturned
+                        ? "Returned ✅"
+                        : (isOverdue ? "Overdue 🔴" : "On Time 🟢");
+
+                    li.innerHTML = `
+                ID: ${r.id} | Book: ${r.bookId} | Member: ${r.memberId}
+                | Due: ${r.dueDate}
+                | ${status}
+            `;
+
+                    list.appendChild(li);
+                });
+            });
+    }
+
+</script>
+
+</body>
+</html>
